@@ -1,0 +1,37 @@
+name: Build NetPulse APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip source
+        run: |
+          mkdir -p source
+          unzip -o NetPulse-Source.zip -d source
+          find source -maxdepth 3 -name pubspec.yaml -print
+          APP_DIR=$(dirname "$(find source -name pubspec.yaml | head -n 1)")
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+          echo "App directory: $APP_DIR"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build APK
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          flutter pub get
+          flutter build apk --release --target-platform android-arm64 --split-per-abi
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: netpulse-apk
+          path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
